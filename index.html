@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Horizon — Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Firebase Compat SDK - Google redirect fix ke liye -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBdfkZSHHkO1pWQAbCe31_mAZcfd0aFa7w",
+  authDomain: "aditya-code-c67a3.firebaseapp.com",
+  databaseURL: "https://aditya-code-c67a3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "aditya-code-c67a3",
+  storageBucket: "aditya-code-c67a3.firebasestorage.app",
+  messagingSenderId: "801333468026",
+  appId: "1:801333468026:web:20a164b521d7224a7794c3"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+// Google Redirect result handle karo (mobile ke liye)
+auth.getRedirectResult().then(function(result) {
+  if (result && result.user) {
+    var u = result.user;
+    saveUserToDB(u.uid, u.displayName || u.email.split('@')[0], u.email);
+  }
+}).catch(function(e) {
+  if (e.code !== 'auth/popup-closed-by-user') {
+    var err = document.getElementById('authError');
+    if(err) { err.textContent = e.message; err.style.display = 'block'; }
+  }
+});
+
+// Auth state listener
+auth.onAuthStateChanged(function(user) {
+  if (user) {
+    var name = user.displayName || user.email.split('@')[0];
+    currentUser = { name: name, email: user.email, initials: name.charAt(0).toUpperCase() };
+    saveUserToDB(user.uid, name, user.email);
+    enterApp();
+    loadLiveUserCount();
+    loadLeaderboard();
+    loadNotifications();
+  } else {
+    showLogin();
+  }
+});
+</script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --primary:#FF5E3A;--primary-soft:rgba(255,94,58,0.1);--primary-border:rgba(255,94,58,0.25);
+  --bg:#F7F0E6;--surface:rgba(255,255,255,0.6);--surface-strong:rgba(255,255,255,0.85);
+  --border:rgba(255,255,255,0.75);--border-dark:rgba(0,0,0,0.07);
+  --text:#111;--text-muted:#888;--text-light:#bbb;
+  --sidebar-w:260px;--green:#27C93F;--blue:#38BDF8;--purple:#a855f7;
+  --shadow:0 8px 32px rgba(0,0,0,0.06);
+}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+::-webkit-scrollbar{width:5px;}::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.12);border-radius:99px;}
+.mi{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-size:20px;}
+.glass{background:var(--surface);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.92);}to{opacity:1;transform:scale(1);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+@keyframes spinSlow{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+@keyframes floatY{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+@keyframes marquee{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+@keyframes rotateTags{0%,25%{transform:translateY(0);}33%,58%{transform:translateY(-18px);}66%,91%{transform:translateY(-36px);}100%{transform:translateY(-54px);}}
+@keyframes waveform{0%{height:8px;}100%{height:24px;}}
+.anim-fade-up{animation:fadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both;}
+.anim-scale{animation:scaleIn 0.4s cubic-bezier(0.22,1,0.36,1) both;}
+.delay-1{animation-delay:0.06s;}.delay-2{animation-delay:0.12s;}.delay-3{animation-delay:0.18s;}
+.delay-4{animation-delay:0.24s;}.delay-5{animation-delay:0.30s;}
+.bg-blobs{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.45;}
+.blob1{width:500px;height:500px;background:radial-gradient(circle,#ffd3c4,#ffb399);top:-100px;left:-100px;animation:floatY 8s ease-in-out infinite;}
+.blob2{width:400px;height:400px;background:radial-gradient(circle,#c4e8ff,#a0d8ff);top:30%;right:-80px;animation:floatY 10s ease-in-out infinite reverse;}
+.blob3{width:350px;height:350px;background:radial-gradient(circle,#d4f7a0,#b8f0a0);bottom:-60px;left:30%;animation:floatY 12s ease-in-out infinite;}
+/* TOP BANNER */
+#topBanner{position:fixed;top:0;left:0;right:0;z-index:10000;background:linear-gradient(90deg,#1a0a00,#3d1200,#FF5E3A,#ff8c6b,#FF5E3A,#3d1200,#1a0a00);background-size:300% 100%;animation:shimmerBg 4s linear infinite;height:36px;display:flex;align-items:center;overflow:hidden;}
+@keyframes shimmerBg{0%{background-position:0% 50%;}100%{background-position:300% 50%;}}
+#topBanner .banner-inner{display:flex;align-items:center;white-space:nowrap;animation:marquee 22s linear infinite;}
+#topBanner .banner-inner span{font-size:12px;font-weight:700;color:white;padding:0 32px;letter-spacing:0.06em;display:flex;align-items:center;gap:8px;}
+#topBanner .banner-inner span::before{content:'✦';font-size:10px;color:rgba(255,255,255,0.6);}
+/* LOGIN */
+#loginPage{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:56px 20px 20px;}
+.login-card{width:100%;max-width:440px;background:rgba(255,255,255,0.78);backdrop-filter:blur(36px);-webkit-backdrop-filter:blur(36px);border:1px solid rgba(255,255,255,0.92);border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,0.12);padding:44px 38px;position:relative;overflow:hidden;}
+.login-card::before{content:'';position:absolute;top:-60%;right:-20%;width:320px;height:320px;background:radial-gradient(circle,rgba(255,94,58,0.12),transparent 70%);border-radius:50%;pointer-events:none;}
+.login-logo-wrap{display:flex;align-items:center;gap:10px;margin-bottom:24px;}
+.login-logo{width:48px;height:48px;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);border-radius:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(255,94,58,0.4);animation:pulse 2.5s ease-in-out infinite;flex-shrink:0;}
+.logo-brand-text{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-0.04em;background:linear-gradient(135deg,#FF5E3A,#c62d00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.logo-tagline-animated{font-size:12px;color:var(--text-muted);font-weight:500;overflow:hidden;height:18px;}
+.rotating-text{display:flex;flex-direction:column;animation:rotateTags 6s ease-in-out infinite;}
+.rotating-text span{height:18px;line-height:18px;display:block;}
+.login-title{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.03em;margin-bottom:4px;}
+.login-sub{font-size:13.5px;color:var(--text-muted);margin-bottom:28px;}
+.auth-tabs{display:flex;background:rgba(0,0,0,0.05);border-radius:12px;padding:4px;margin-bottom:24px;}
+.auth-tab{flex:1;padding:8px;text-align:center;font-size:13px;font-weight:600;border-radius:9px;cursor:pointer;transition:all 0.25s;color:var(--text-muted);border:none;background:transparent;}
+.auth-tab.active{background:white;color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,0.08);}
+.field-label{font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:7px;display:block;}
+.field-wrap{position:relative;margin-bottom:14px;}
+.field-input{width:100%;padding:13px 16px;padding-left:44px;background:rgba(255,255,255,0.75);border:1.5px solid rgba(0,0,0,0.08);border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);outline:none;transition:border 0.2s,box-shadow 0.2s;}
+.field-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(255,94,58,0.1);}
+.field-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text-light);}
+.btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,#FF5E3A,#ff7a5a);border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:white;cursor:pointer;position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;box-shadow:0 6px 20px rgba(255,94,58,0.35);margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-primary:hover{transform:translateY(-2px);}
+.divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--text-light);font-size:12px;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(0,0,0,0.08);}
+.btn-google{width:100%;padding:12px;background:rgba(255,255,255,0.85);border:1.5px solid rgba(0,0,0,0.08);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+.btn-google:hover{background:white;border-color:rgba(66,133,244,0.4);box-shadow:0 4px 16px rgba(66,133,244,0.12);}
+.google-icon{width:18px;height:18px;flex-shrink:0;}
+.auth-switch{text-align:center;font-size:13px;color:var(--text-muted);margin-top:16px;}
+.auth-switch span{color:var(--primary);font-weight:700;cursor:pointer;}
+#authError{font-size:12px;color:#f43f5e;margin-top:8px;text-align:center;display:none;padding:8px;background:rgba(244,63,94,0.08);border-radius:8px;}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spinSlow 0.7s linear infinite;display:inline-block;flex-shrink:0;}
+/* APP SHELL */
+#appShell{display:flex;min-height:100vh;position:relative;z-index:1;opacity:0;transition:opacity 0.4s;padding-top:36px;}
+#appShell.visible{opacity:1;}
+/* SIDEBAR */
+.sidebar{width:var(--sidebar-w);min-height:100vh;background:rgba(255,255,255,0.55);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-right:1px solid var(--border);position:fixed;top:36px;left:0;bottom:0;display:flex;flex-direction:column;z-index:200;transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);}
+.sidebar-logo{padding:20px;border-bottom:1px solid var(--border);}
+.logo-mark{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);border-radius:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(255,94,58,0.3);}
+.logo-text{font-family:'Syne',sans-serif;font-size:19px;font-weight:800;letter-spacing:-0.03em;}
+.sidebar-nav{flex:1;padding:10px;overflow-y:auto;}
+.nav-section-label{font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-light);padding:10px 12px 5px;}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;cursor:pointer;font-size:13px;font-weight:500;color:#666;transition:all 0.2s;margin:1px 0;position:relative;border:1px solid transparent;}
+.nav-item:hover{background:var(--primary-soft);color:var(--primary);}
+.nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:700;border-color:var(--primary-border);}
+.nav-item .mi{font-size:19px;}
+.nav-badge{margin-left:auto;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;}
+.nav-badge.orange{background:#ffdbd0;color:#8b2a0a;}
+.nav-badge.green{background:#d4f7a0;color:#4a7800;}
+.sidebar-user{padding:10px;border-top:1px solid var(--border);}
+.user-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:background 0.2s;}
+.user-card:hover{background:rgba(255,255,255,0.6);}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px;flex-shrink:0;border:2px solid rgba(255,255,255,0.8);}
+.avatar-lg{width:56px;height:56px;font-size:20px;}
+.user-name{font-size:13px;font-weight:700;color:var(--text);}
+.user-plan{font-size:11px;color:var(--text-muted);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s ease infinite;}
+/* MAIN */
+.main{margin-left:var(--sidebar-w);min-height:100vh;padding:24px;transition:margin-left 0.35s cubic-bezier(0.4,0,0.2,1);}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
+.page-title{font-family:'Syne',sans-serif;font-size:21px;font-weight:800;letter-spacing:-0.025em;}
+.page-sub{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.icon-btn{width:40px;height:40px;background:var(--surface);border:1px solid var(--border);border-radius:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;flex-shrink:0;position:relative;}
+.icon-btn:hover{background:var(--surface-strong);}
+.search-bar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:8px 14px;backdrop-filter:blur(12px);}
+.search-bar input{border:none;background:transparent;outline:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);width:130px;}
+.notif-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;background:var(--primary);border-radius:50%;border:1.5px solid white;}
+#hamburger{display:none;}
+/* PANELS */
+.panel{display:none;}
+.panel.active{display:block;animation:fadeUp 0.4s cubic-bezier(0.22,1,0.36,1);}
+/* STAT CARDS */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+.stat-card{background:var(--surface);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow);}
+.stat-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;}
+.stat-val{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.04em;}
+.stat-label{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.stat-change{font-size:11px;font-weight:700;margin-top:4px;}
+.stat-change.up{color:var(--green);}.stat-change.down{color:#f43f5e;}
+/* GRID */
+.two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.auto-fill{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
+/* CARD */
+.card{background:var(--surface);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:var(--shadow);}
+.card-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:14px;}
+/* PROGRESS */
+.prog-track{height:5px;background:rgba(0,0,0,0.07);border-radius:99px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),#ff8c6b);transition:width 1s cubic-bezier(0.22,1,0.36,1);}
+/* BAR CHART */
+.bar-chart{display:flex;align-items:flex-end;gap:7px;height:90px;}
+.bar{flex:1;border-radius:5px 5px 0 0;background:rgba(255,94,58,0.18);border:1px solid rgba(255,94,58,0.25);cursor:pointer;transition:all 0.2s;transform-origin:bottom;}
+.bar:hover{background:rgba(255,94,58,0.4);}
+.bar.hi{background:var(--primary);border-color:var(--primary);}
+/* BADGES */
+.badge{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;}
+.badge-g{background:#d4f7a0;color:#4a7800;}.badge-o{background:#ffdbd0;color:#8b2a0a;}
+.badge-b{background:#dbeafe;color:#1e40af;}.badge-p{background:#f3e8ff;color:#6b21a8;}
+/* PROJECT CARD */
+.proj-card{background:var(--surface);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:16px;padding:20px;cursor:pointer;transition:transform 0.25s,box-shadow 0.25s;box-shadow:var(--shadow);}
+.proj-card:hover{transform:translateY(-4px);box-shadow:0 16px 48px rgba(0,0,0,0.1);}
+/* PLAN CARDS */
+.plan-card{border-radius:16px;padding:24px;}
+.plan-card.free{background:var(--surface);border:1px solid var(--border);}
+.plan-card.pro{background:linear-gradient(135deg,#FF5E3A,#ff8c6b);color:white;}
+.plan-card.unlimited{background:linear-gradient(135deg,#312e81,#4338ca);color:white;}
+/* MEMBER ROW */
+.member-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-dark);}
+/* SETTINGS */
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;}
+.field input{width:100%;padding:11px 14px;background:rgba(255,255,255,0.75);border:1.5px solid rgba(0,0,0,0.08);border-radius:11px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);outline:none;}
+.field input:focus{border-color:var(--primary);}
+/* TOGGLE */
+.tog{position:relative;display:inline-block;width:40px;height:22px;}
+.tog input{opacity:0;width:0;height:0;}
+.tog-track{position:absolute;cursor:pointer;inset:0;background:#ddd;border-radius:999px;transition:0.3s;}
+.tog input:checked + .tog-track{background:var(--primary);}
+.tog-track::before{content:'';position:absolute;width:16px;height:16px;left:3px;bottom:3px;background:white;border-radius:50%;transition:0.3s;}
+.tog input:checked + .tog-track::before{transform:translateX(18px);}
+/* AI BUILDER */
+.ai-prompt-box{background:rgba(255,255,255,0.75);border:1.5px solid var(--border-dark);border-radius:16px;padding:16px;}
+.ai-textarea{width:100%;min-height:100px;border:none;background:transparent;outline:none;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);resize:none;line-height:1.6;}
+.suggestion-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:rgba(255,255,255,0.65);border:1px solid var(--border);border-radius:999px;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.2s;}
+.suggestion-chip:hover{background:var(--primary-soft);color:var(--primary);}
+/* OVERLAY */
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.3);z-index:100;backdrop-filter:blur(2px);}
+/* TOAST */
+#toast{position:fixed;bottom:24px;right:24px;background:rgba(255,255,255,0.9);border:1px solid rgba(0,0,0,0.06);border-radius:14px;padding:13px 17px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,0.12);transform:translateY(80px);opacity:0;transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);z-index:99999;max-width:300px;backdrop-filter:blur(20px);}
+#toast.show{transform:translateY(0);opacity:1;}
+#toastMsg{font-size:13px;font-weight:600;color:var(--text);}
+
+/* === LEADERBOARD STYLES === */
+.lb-podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin-bottom:28px;}
+.lb-spot{display:flex;flex-direction:column;align-items:center;gap:8px;}
+.lb-avatar{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:white;border:3px solid white;box-shadow:0 4px 16px rgba(0,0,0,0.12);}
+.lb-rank-badge{font-family:'Syne',sans-serif;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;}
+.lb-name{font-size:13px;font-weight:700;text-align:center;}
+.lb-xp{font-size:11px;color:var(--text-muted);}
+.lb-pillar{border-radius:12px 12px 0 0;width:80px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:12px;font-weight:700;color:white;}
+.lb-row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(255,255,255,0.6);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;transition:all 0.2s;}
+.lb-row:hover{background:rgba(255,255,255,0.85);transform:translateX(4px);}
+.lb-row-rank{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;width:28px;color:var(--text-muted);}
+.lb-row-av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px;}
+.lb-row-info{flex:1;}
+.lb-row-name{font-size:13px;font-weight:700;}
+.lb-row-xp{font-size:11px;color:var(--text-muted);}
+.lb-filter-btn{padding:6px 14px;border-radius:999px;border:1.5px solid var(--border-dark);background:transparent;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;color:var(--text-muted);}
+.lb-filter-btn.active{background:var(--primary);color:white;border-color:var(--primary);}
+/* === MISSION STYLES === */
+.mission-card{background:rgba(255,255,255,0.75);border:1px solid var(--border);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow);transition:transform 0.2s,box-shadow 0.2s;}
+.mission-card:hover{transform:translateY(-3px);box-shadow:0 12px 36px rgba(0,0,0,0.1);}
+.mission-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;padding:3px 10px;border-radius:999px;letter-spacing:0.05em;text-transform:uppercase;}
+.mission-diff{padding:4px 12px;border-radius:999px;font-size:11px;font-weight:700;}
+.code-viewer{background:#1e1e1e;border-radius:12px;padding:16px;font-family:monospace;font-size:12px;line-height:1.7;overflow-x:auto;margin-top:10px;}
+.keyword{color:#569cd6;}.string{color:#ce9178;}.function-c{color:#dcdcaa;}.comment{color:#6a9955;}.number{color:#b5cea8;}.variable{color:#9cdcfe;}
+.waveform-bar{width:4px;background-color:#FF5E3A;border-radius:4px;animation:waveform 1s infinite alternate ease-in-out;}
+/* NOTIFICATION STYLES */
+.notif-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-dark);}
+.notif-item:last-child{border-bottom:none;}
+.notif-dot-color{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+
+/* MOBILE */
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%);}
+  .sidebar.open{transform:translateX(0);}
+  .main{margin-left:0;}
+  #hamburger{display:flex;}
+  .stats-grid{grid-template-columns:1fr 1fr;gap:8px;}
+  .two-col{grid-template-columns:1fr;}
+  .three-col{grid-template-columns:1fr;}
+  .search-bar{display:none;}
+  .lb-podium{gap:6px;}
+  .lb-pillar{width:64px;}
+}
+@media(max-width:480px){
+  .stats-grid{grid-template-columns:1fr 1fr;gap:8px;}
+  .auto-fill{grid-template-columns:1fr;}
+  .login-card{padding:28px 20px;}
+}
+</style>
+</head>
+<body>
+<div class="bg-blobs">
+  <div class="blob blob1"></div><div class="blob blob2"></div><div class="blob blob3"></div>
+</div>
+
+<!-- TOP BANNER -->
+<div id="topBanner">
+  <div class="banner-inner" id="bannerInner">
+    <span>🚀 Horizon v2.0 is live — Firebase Real-time Sync</span>
+    <span>⚡ AI Builder: Build full-stack apps in seconds</span>
+    <span>🎯 98.4% Uptime SLA — Enterprise Ready</span>
+    <span>✨ New: Missions & Global Leaderboard</span>
+    <span>🔥 Join 18,000+ developers on Horizon</span>
+    <span>🚀 Horizon v2.0 is live — Firebase Real-time Sync</span>
+    <span>⚡ AI Builder: Build full-stack apps in seconds</span>
+    <span>🎯 98.4% Uptime SLA — Enterprise Ready</span>
+    <span>✨ New: Missions & Global Leaderboard</span>
+    <span>🔥 Join 18,000+ developers on Horizon</span>
+  </div>
+</div>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+  <div class="login-card anim-scale">
+    <div class="login-logo-wrap">
+      <div class="login-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="white" stroke-width="2"/>
+          <path d="M8 8V16M16 8V16M8 12H16" stroke="white" stroke-linecap="round" stroke-width="2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-brand-text">Horizon</div>
+        <div class="logo-tagline-animated">
+          <div class="rotating-text">
+            <span>Build faster with AI</span>
+            <span>Ship with Firebase</span>
+            <span>Scale to millions</span>
+            <span>Build faster with AI</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="login-title">Welcome back</div>
+    <div class="login-sub">Sign in to your Horizon workspace</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuth('login',this)">Sign In</button>
+      <button class="auth-tab" onclick="switchAuth('signup',this)">Sign Up</button>
+    </div>
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div class="field-wrap">
+        <span class="field-label">Email Address</span>
+        <span class="mi field-icon" style="font-size:18px;">mail</span>
+        <input class="field-input" type="email" placeholder="you@example.com" id="loginEmail" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <div class="field-wrap">
+        <span class="field-label">Password</span>
+        <span class="mi field-icon" style="font-size:18px;">lock</span>
+        <input class="field-input" type="password" placeholder="••••••••" id="loginPass" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+        <span style="font-size:12px;color:var(--primary);font-weight:600;cursor:pointer;" onclick="doForgotPassword()">Forgot password?</span>
+      </div>
+      <button class="btn-primary" id="loginBtn" onclick="doLogin()">Sign In</button>
+    </div>
+    <!-- Signup Form -->
+    <div id="signupForm" style="display:none;">
+      <div class="field-wrap">
+        <span class="field-label">Full Name</span>
+        <span class="mi field-icon" style="font-size:18px;">person</span>
+        <input class="field-input" type="text" placeholder="Your name" id="signupName"/>
+      </div>
+      <div class="field-wrap">
+        <span class="field-label">Email Address</span>
+        <span class="mi field-icon" style="font-size:18px;">mail</span>
+        <input class="field-input" type="email" placeholder="you@example.com" id="signupEmail"/>
+      </div>
+      <div class="field-wrap">
+        <span class="field-label">Password</span>
+        <span class="mi field-icon" style="font-size:18px;">lock</span>
+        <input class="field-input" type="password" placeholder="Min. 8 characters" id="signupPass"/>
+      </div>
+      <button class="btn-primary" id="signupBtn" onclick="doSignup()">Create Account</button>
+    </div>
+    <div id="authError"></div>
+    <div class="divider">or continue with</div>
+    <!-- Google Button - FIXED -->
+    <button class="btn-google" id="googleBtn" onclick="doGoogleLogin()">
+      <svg class="google-icon" viewBox="0 0 18 18">
+        <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+        <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+        <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z"/>
+        <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/>
+      </svg>
+      <span id="googleBtnText">Continue with Google</span>
+    </button>
+    <div class="auth-switch" id="authSwitch">
+      Don't have an account? <span onclick="switchAuth('signup', document.querySelectorAll('.auth-tab')[1])">Sign up free</span>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="white" stroke-width="2"/>
+            <path d="M8 8V16M16 8V16M8 12H16" stroke="white" stroke-linecap="round" stroke-width="2"/>
+          </svg>
+        </div>
+        <span class="logo-text">Horizon</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <div class="nav-item active" onclick="nav('dashboard',this)"><span class="mi">grid_view</span> Dashboard</div>
+      <div class="nav-item" onclick="nav('projects',this)"><span class="mi">folder_open</span> Projects<span class="nav-badge orange">3</span></div>
+      <div class="nav-item" onclick="nav('analytics',this)"><span class="mi">bar_chart</span> Analytics</div>
+      <div class="nav-item" onclick="nav('aibuilder',this)"><span class="mi">auto_awesome</span> AI Builder<span class="nav-badge green">NEW</span></div>
+      <div class="nav-item" onclick="nav('leaderboard',this)"><span class="mi">emoji_events</span> Leaderboard<span class="nav-badge" style="background:#fff3cd;color:#856404;">🔥</span></div>
+      <div class="nav-item" onclick="nav('missions',this)"><span class="mi">explore</span> Missions<span class="nav-badge green">NEW</span></div>
+      <div class="nav-section-label" style="margin-top:8px;">Account</div>
+      <div class="nav-item" onclick="nav('billing',this)"><span class="mi">credit_card</span> Billing</div>
+      <div class="nav-item" onclick="nav('notifications',this)"><span class="mi">notifications</span> Notifications</div>
+      <div class="nav-item" onclick="nav('team',this)"><span class="mi">group</span> Team</div>
+      <div class="nav-item" onclick="nav('settings',this)"><span class="mi">settings</span> Settings</div>
+      <div class="nav-item" onclick="doLogout()" style="margin-top:4px;"><span class="mi" style="color:#f43f5e;">logout</span><span style="color:#f43f5e;">Sign Out</span></div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-card" onclick="nav('settings',document.querySelector('[onclick*=settings]'))">
+        <div class="avatar" id="sidebarAvatar">A</div>
+        <div style="flex:1;min-width:0;">
+          <div class="user-name" id="sidebarName">User</div>
+          <div class="user-plan">Free Plan · <span class="live-dot"></span></div>
+        </div>
+        <span class="mi" style="color:var(--text-muted);font-size:18px;">more_vert</span>
+      </div>
+    </div>
+  </aside>
+  <div id="overlay" onclick="closeSidebar()"></div>
+  <main class="main" id="mainContent">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <button class="icon-btn" id="hamburger" onclick="openSidebar()"><span class="mi">menu</span></button>
+        <div>
+          <div class="page-title" id="pageTitle">Dashboard</div>
+          <div class="page-sub" id="pageSub">Welcome back 👋</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="search-bar">
+          <span class="mi" style="font-size:17px;color:var(--text-muted);">search</span>
+          <input placeholder="Search…"/>
+        </div>
+        <button class="icon-btn" onclick="nav('notifications',document.querySelector('[onclick*=notifications]'))">
+          <span class="mi">notifications</span><span class="notif-dot" id="notifDot"></span>
+        </button>
+        <div class="avatar" style="cursor:pointer;" onclick="nav('settings',document.querySelector('[onclick*=settings]'))" id="topAvatar">A</div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card anim-fade-up delay-1">
+          <div class="stat-icon" style="background:rgba(255,94,58,0.12);"><span class="mi" style="color:var(--primary);">rocket_launch</span></div>
+          <div class="stat-val" id="statProjects">12</div>
+          <div class="stat-label">Active Projects</div>
+          <div class="stat-change up">↑ 3 this week</div>
+        </div>
+        <div class="stat-card anim-fade-up delay-2">
+          <div class="stat-icon" style="background:rgba(39,201,63,0.12);"><span class="mi" style="color:var(--green);">group</span></div>
+          <div class="stat-val" id="statUsers">—</div>
+          <div class="stat-label">Total Users</div>
+          <div class="stat-change up">↑ Live</div>
+        </div>
+        <div class="stat-card anim-fade-up delay-3">
+          <div class="stat-icon" style="background:rgba(56,189,248,0.12);"><span class="mi" style="color:var(--blue);">bolt</span></div>
+          <div class="stat-val">48.2k</div>
+          <div class="stat-label">API Calls Today</div>
+          <div class="stat-change up">↑ 12%</div>
+        </div>
+        <div class="stat-card anim-fade-up delay-4">
+          <div class="stat-icon" style="background:rgba(168,85,247,0.12);"><span class="mi" style="color:var(--purple);">emoji_events</span></div>
+          <div class="stat-val" id="statXP">2,450</div>
+          <div class="stat-label">Your XP Points</div>
+          <div class="stat-change up">↑ Level 12</div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Recent Activity</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;padding:10px;background:rgba(255,94,58,0.04);border-radius:10px;"><span class="mi" style="color:var(--primary);font-size:18px;">rocket_launch</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Project Deployed</div><div style="font-size:11px;color:var(--text-muted);">Streaming Dashboard • 2h ago</div></div></div>
+            <div style="display:flex;align-items:center;gap:10px;padding:10px;background:rgba(39,201,63,0.04);border-radius:10px;"><span class="mi" style="color:var(--green);font-size:18px;">emoji_events</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Mission Completed!</div><div style="font-size:11px;color:var(--text-muted);">Quantum Logic Matrix • +250 XP</div></div></div>
+            <div style="display:flex;align-items:center;gap:10px;padding:10px;background:rgba(56,189,248,0.04);border-radius:10px;"><span class="mi" style="color:var(--blue);font-size:18px;">auto_awesome</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">AI Builder Used</div><div style="font-size:11px;color:var(--text-muted);">Tournament system generated • 1d ago</div></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Weekly Activity</div>
+          <div class="bar-chart">
+            <div class="bar" style="height:50%;"></div><div class="bar" style="height:68%;"></div>
+            <div class="bar" style="height:44%;"></div><div class="bar" style="height:80%;"></div>
+            <div class="bar hi" style="height:92%;"></div><div class="bar" style="height:76%;"></div>
+            <div class="bar" style="height:60%;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:7px;">
+            <span style="font-size:10px;color:var(--text-muted);">Mon</span><span style="font-size:10px;color:var(--text-muted);">Tue</span><span style="font-size:10px;color:var(--text-muted);">Wed</span><span style="font-size:10px;color:var(--text-muted);">Thu</span><span style="font-size:10px;color:var(--primary);font-weight:700;">Fri</span><span style="font-size:10px;color:var(--text-muted);">Sat</span><span style="font-size:10px;color:var(--text-muted);">Sun</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROJECTS -->
+    <div class="panel" id="panel-projects">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+        <div style="display:flex;gap:6px;">
+          <button class="suggestion-chip" style="background:var(--primary-soft);color:var(--primary);">All</button>
+          <button class="suggestion-chip">Active</button>
+          <button class="suggestion-chip">Archived</button>
+        </div>
+        <button onclick="toast('New project created!')" style="display:flex;align-items:center;gap:6px;background:var(--primary);border:none;border-radius:11px;padding:10px 16px;color:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">
+          <span class="mi" style="font-size:17px;">add</span> New Project
+        </button>
+      </div>
+      <div class="auto-fill">
+        <div class="proj-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div style="width:38px;height:38px;background:linear-gradient(135deg,#38BDF8,#818cf8);border-radius:10px;display:flex;align-items:center;justify-content:center;"><span class="mi" style="color:white;font-size:18px;">dashboard</span></div><span class="badge badge-g">Live</span></div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:5px;">Streaming Dashboard</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:13px;">Real-time analytics with live data.</div>
+          <div class="prog-track"><div class="prog-fill" style="width:85%;"></div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text-muted);"><span>85% complete</span><span>2h ago</span></div>
+        </div>
+        <div class="proj-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div style="width:38px;height:38px;background:linear-gradient(135deg,#c084fc,#f43f5e);border-radius:10px;display:flex;align-items:center;justify-content:center;"><span class="mi" style="color:white;font-size:18px;">account_balance_wallet</span></div><span class="badge badge-o">Building</span></div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:5px;">Fintech Wallet App</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:13px;">Mobile-first wallet with UPI integration.</div>
+          <div class="prog-track"><div class="prog-fill" style="width:62%;"></div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--text-muted);"><span>62% complete</span><span>1d ago</span></div>
+        </div>
+        <div class="proj-card" onclick="toast('Create new project!')">
+          <div style="width:38px;height:38px;background:rgba(0,0,0,0.05);border:1.5px dashed rgba(0,0,0,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;"><span class="mi" style="color:var(--text-muted);">add</span></div>
+          <div style="font-size:13px;font-weight:600;color:var(--text-muted);">Start New Project</div>
+          <div style="font-size:12px;color:var(--text-light);margin-top:4px;">Describe it, AI builds it</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="panel" id="panel-analytics">
+      <div class="stats-grid" style="margin-bottom:18px;">
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(255,94,58,0.1);"><span class="mi" style="color:var(--primary);">visibility</span></div><div class="stat-val">2.4M</div><div class="stat-label">Page Views</div><div class="stat-change up">↑ 18%</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(56,189,248,0.1);"><span class="mi" style="color:var(--blue);">person</span></div><div class="stat-val">18.4k</div><div class="stat-label">Unique Visitors</div><div class="stat-change up">↑ 9%</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(39,201,63,0.1);"><span class="mi" style="color:var(--green);">timer</span></div><div class="stat-val">3:42</div><div class="stat-label">Avg Session</div><div class="stat-change up">↑ 22s</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(168,85,247,0.1);"><span class="mi" style="color:var(--purple);">trending_up</span></div><div class="stat-val">4.7%</div><div class="stat-label">Conversion</div><div class="stat-change up">↑ 0.8%</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Traffic (Last 30 days)</div>
+        <div class="bar-chart" style="height:120px;">
+          <div class="bar" style="height:50%;"></div><div class="bar" style="height:68%;"></div><div class="bar" style="height:44%;"></div>
+          <div class="bar" style="height:80%;"></div><div class="bar" style="height:55%;"></div><div class="bar" style="height:72%;"></div>
+          <div class="bar hi" style="height:92%;"></div><div class="bar" style="height:76%;"></div><div class="bar" style="height:60%;"></div>
+          <div class="bar" style="height:85%;"></div><div class="bar" style="height:48%;"></div><div class="bar" style="height:70%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI BUILDER -->
+    <div class="panel" id="panel-aibuilder">
+      <div style="max-width:680px;margin:0 auto;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <div style="width:58px;height:58px;background:linear-gradient(135deg,var(--primary),#ff8c6b);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 8px 24px rgba(255,94,58,0.35);animation:floatY 3s ease-in-out infinite;">
+            <span class="mi" style="color:white;font-size:26px;">auto_awesome</span>
+          </div>
+          <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.03em;margin-bottom:6px;">AI Builder</h2>
+          <p style="font-size:13px;color:var(--text-muted);">Describe your idea and our AI will build it instantly</p>
+        </div>
+        <div class="ai-prompt-box">
+          <textarea class="ai-textarea" id="aiPrompt" placeholder="Describe your app idea…"></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border-dark);">
+            <button class="suggestion-chip"><span class="mi" style="font-size:14px;">mic</span> Voice</button>
+            <button onclick="runAIBuild()" id="buildBtn" style="display:flex;align-items:center;gap:7px;background:var(--primary);border:none;border-radius:10px;padding:9px 18px;color:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">
+              <span class="mi" style="font-size:16px;">send</span> Build Now
+            </button>
+          </div>
+        </div>
+        <div style="margin-top:18px;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:9px;">Try these</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;">
+            <div class="suggestion-chip" onclick="document.getElementById('aiPrompt').value=this.textContent.trim()">Tournament bracket system</div>
+            <div class="suggestion-chip" onclick="document.getElementById('aiPrompt').value=this.textContent.trim()">AI thumbnail generator</div>
+            <div class="suggestion-chip" onclick="document.getElementById('aiPrompt').value=this.textContent.trim()">Firebase auth with Google login</div>
+          </div>
+        </div>
+        <div id="aiBuildResult" style="display:none;margin-top:20px;" class="card">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span class="mi" style="color:var(--green);">check_circle</span><div style="font-size:14px;font-weight:700;">Build Complete!</div></div>
+          <div id="aiBuildText" style="font-size:13px;color:var(--text-muted);line-height:1.7;white-space:pre-wrap;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === LEADERBOARD PANEL === -->
+    <div class="panel" id="panel-leaderboard">
+      <!-- Filters -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div style="font-size:13px;color:var(--text-muted);">Global Rankings — who's on top this week!</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="lb-filter-btn active" onclick="setLbFilter('weekly',this)">Weekly</button>
+          <button class="lb-filter-btn" onclick="setLbFilter('monthly',this)">Monthly</button>
+          <button class="lb-filter-btn" onclick="setLbFilter('alltime',this)">All Time</button>
+        </div>
+      </div>
+
+      <!-- Podium Top 3 -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title" style="margin-bottom:16px;">🏆 Top 3 Agents</div>
+        <div class="lb-podium">
+          <!-- Rank 2 -->
+          <div class="lb-spot">
+            <div class="lb-avatar" style="background:linear-gradient(135deg,#94a3b8,#cbd5e1);font-size:20px;">A</div>
+            <div class="lb-name">Agent Leo</div>
+            <div class="lb-xp">12,450 XP</div>
+            <div class="lb-pillar" style="background:linear-gradient(to top,#94a3b8,#cbd5e1);height:80px;">🥈</div>
+          </div>
+          <!-- Rank 1 -->
+          <div class="lb-spot">
+            <div style="font-size:24px;margin-bottom:4px;">👑</div>
+            <div class="lb-avatar" style="background:linear-gradient(135deg,#FF5E3A,#ff8c6b);border-color:#fbbf24;font-size:20px;">S</div>
+            <div class="lb-name" style="font-weight:800;">Agent Sam</div>
+            <div class="lb-xp" style="color:var(--primary);font-weight:700;">14,200 XP</div>
+            <div class="lb-pillar" style="background:linear-gradient(to top,#FF5E3A,#fbbf24);height:110px;">🥇</div>
+          </div>
+          <!-- Rank 3 -->
+          <div class="lb-spot">
+            <div class="lb-avatar" style="background:linear-gradient(135deg,#d97706,#f59e0b);font-size:20px;">M</div>
+            <div class="lb-name">Agent Maya</div>
+            <div class="lb-xp">11,800 XP</div>
+            <div class="lb-pillar" style="background:linear-gradient(to top,#d97706,#f59e0b);height:60px;">🥉</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rankings List -->
+      <div class="card">
+        <div class="card-title">📋 Full Rankings</div>
+        <div id="leaderboardList">
+          <div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">Loading leaderboard…</div>
+        </div>
+        <!-- Your Rank -->
+        <div style="margin-top:16px;padding:12px 16px;background:rgba(255,94,58,0.08);border:1.5px solid rgba(255,94,58,0.2);border-radius:12px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--primary);">#<span id="myRank">—</span></div>
+            <div class="lb-row-av" id="lbMyAvatar">A</div>
+            <div style="flex:1;"><div style="font-size:13px;font-weight:700;">You</div><div style="font-size:11px;color:var(--text-muted);"><span id="lbMyXP">2,450</span> XP · Level 12</div></div>
+            <span class="badge badge-o">Your Rank</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MISSIONS PANEL === -->
+    <div class="panel" id="panel-missions">
+      <!-- Active Mission -->
+      <div class="card" style="margin-bottom:16px;border:2px solid rgba(255,94,58,0.2);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:40px;height:40px;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);border-radius:12px;display:flex;align-items:center;justify-content:center;animation:pulse 2s ease-in-out infinite;">
+              <span class="mi" style="color:white;font-size:22px;">bolt</span>
+            </div>
+            <div>
+              <div style="font-size:10px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:0.08em;">Active Mission</div>
+              <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:800;">Quantum Logic Matrix</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="mission-diff" style="background:#fee2e2;color:#dc2626;">Hard</span>
+            <span style="font-size:12px;color:var(--text-muted);">⏱ 18 min left</span>
+          </div>
+        </div>
+        <!-- Progress -->
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:6px;"><span>Matrix Integrity</span><span>45%</span></div>
+          <div class="prog-track" style="height:8px;"><div class="prog-fill" style="width:45%;"></div></div>
+        </div>
+        <!-- Code Viewer -->
+        <div class="code-viewer">
+<span class="keyword">def</span> <span class="function-c">stabilize_matrix</span>(<span class="variable">nodes</span>):
+    <span class="comment"># Initialize power core</span>
+    <span class="variable">core_power</span> = <span class="number">0</span>
+    <span class="variable">active_nodes</span> = []
+
+    <span class="comment"># TODO: Fix the loop condition below</span>
+    <span class="keyword">for</span> <span class="variable">node</span> <span class="keyword">in</span> <span class="variable">nodes</span>:
+        <span class="keyword">if</span> <span class="variable">node</span>.power_level &gt; <span class="number">5</span>:  <span class="comment"># Hint: threshold needs to be higher!</span>
+            <span class="variable">core_power</span> += <span class="variable">node</span>.power_level
+            <span class="variable">active_nodes</span>.append(<span class="variable">node</span>)
+
+    <span class="keyword">return</span> <span class="string">"Matrix Stable"</span> <span class="keyword">if</span> <span class="variable">core_power</span> &gt;= <span class="number">100</span> <span class="keyword">else</span> <span class="string">"Matrix Unstable"</span>
+        </div>
+        <!-- AI Guide -->
+        <div style="margin-top:14px;padding:14px;background:rgba(255,94,58,0.04);border-radius:12px;border:1px solid rgba(255,94,58,0.12);">
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#38BDF8,#818cf8);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <span class="mi" style="color:white;font-size:16px;">smart_toy</span>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Bot_Watson <span style="background:#d4f7a0;color:#4a7800;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;">AI GUIDE</span></div>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">Agent, try adjusting the <code style="background:rgba(255,94,58,0.1);padding:1px 5px;border-radius:4px;color:var(--primary);font-size:11px;">while</code> loop condition. The power threshold needs to be higher than 5!</div>
+              <div style="display:flex;align-items:center;gap:3px;margin-top:8px;">
+                <div class="waveform-bar" style="animation-delay:0s;"></div>
+                <div class="waveform-bar" style="animation-delay:0.1s;"></div>
+                <div class="waveform-bar" style="animation-delay:0.2s;"></div>
+                <div class="waveform-bar" style="animation-delay:0.3s;"></div>
+                <div class="waveform-bar" style="animation-delay:0.2s;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button onclick="toast('Mission submitted! +250 XP 🎉')" style="flex:1;padding:11px;background:var(--primary);border:none;border-radius:11px;color:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;"><span class="mi" style="font-size:16px;">check_circle</span> Submit Solution</button>
+          <button onclick="toast('Hint used! -10 XP')" style="padding:11px 16px;background:var(--surface-strong);border:1px solid var(--border);border-radius:11px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;color:var(--text);">💡 Hint</button>
+        </div>
+      </div>
+
+      <!-- Available Missions -->
+      <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:800;margin-bottom:14px;">Available Missions</div>
+      <div class="mission-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="font-size:24px;">🔍</div>
+            <div>
+              <div style="font-size:14px;font-weight:700;">Data Detective Challenge</div>
+              <div style="font-size:11px;color:var(--text-muted);">Analyze mystery dataset and find the pattern</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="mission-diff" style="background:#fef3c7;color:#d97706;">Medium</span>
+            <span style="font-size:11px;font-weight:700;color:var(--green);">+180 XP</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;color:var(--text-muted);">⏱ Est. 25 min · 847 agents completed</span>
+          <button onclick="toast('Mission started! Good luck! 🚀')" style="padding:7px 16px;background:var(--primary);border:none;border-radius:9px;color:white;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">Start</button>
+        </div>
+      </div>
+      <div class="mission-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="font-size:24px;">🤖</div>
+            <div>
+              <div style="font-size:14px;font-weight:700;">Neural Network Basics</div>
+              <div style="font-size:11px;color:var(--text-muted);">Build your first AI model from scratch</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="mission-diff" style="background:#d4f7a0;color:#4a7800;">Easy</span>
+            <span style="font-size:11px;font-weight:700;color:var(--green);">+100 XP</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;color:var(--text-muted);">⏱ Est. 15 min · 2,341 agents completed</span>
+          <button onclick="toast('Mission started! 🤖')" style="padding:7px 16px;background:var(--primary);border:none;border-radius:9px;color:white;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">Start</button>
+        </div>
+      </div>
+      <div class="mission-card" style="opacity:0.6;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="font-size:24px;">🔒</div>
+            <div>
+              <div style="font-size:14px;font-weight:700;">Cybersecurity Deep Dive</div>
+              <div style="font-size:11px;color:var(--text-muted);">Unlock at Level 15</div>
+            </div>
+          </div>
+          <span class="mission-diff" style="background:#f3e8ff;color:#6b21a8;">Expert</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BILLING -->
+    <div class="panel" id="panel-billing">
+      <div class="three-col" style="margin-bottom:18px;">
+        <div class="plan-card free"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:7px;">Free</div><div style="font-family:'Syne',sans-serif;font-size:30px;font-weight:800;margin-bottom:3px;">₹0<span style="font-size:14px;font-weight:500;color:var(--text-muted);">/mo</span></div><div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">For personal projects</div><div style="display:flex;flex-direction:column;gap:7px;font-size:12px;margin-bottom:16px;"><div>✓ 3 projects</div><div>✓ 100 API calls/day</div><div>✓ Missions access</div></div><button style="width:100%;padding:9px;border:1.5px solid var(--border-dark);border-radius:10px;background:transparent;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;" onclick="toast('You are on Free plan')">Current Plan</button></div>
+        <div class="plan-card pro"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.75;margin-bottom:7px;">Pro</div><div style="font-family:'Syne',sans-serif;font-size:30px;font-weight:800;margin-bottom:3px;">₹799<span style="font-size:14px;font-weight:500;opacity:0.75;">/mo</span></div><div style="font-size:12px;opacity:0.85;margin-bottom:16px;">For growing businesses</div><div style="display:flex;flex-direction:column;gap:7px;font-size:12px;margin-bottom:16px;"><div>✓ Unlimited projects</div><div>✓ 10k API calls/day</div><div>✓ AI Builder</div><div>✓ Priority Leaderboard</div></div><button style="width:100%;padding:9px;background:white;color:var(--primary);border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:800;cursor:pointer;" onclick="toast('Upgrading to Pro…')">Upgrade to Pro</button></div>
+        <div class="plan-card unlimited"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.75;margin-bottom:7px;">Unlimited</div><div style="font-family:'Syne',sans-serif;font-size:30px;font-weight:800;margin-bottom:3px;">₹2,499<span style="font-size:14px;font-weight:500;opacity:0.75;">/mo</span></div><div style="font-size:12px;opacity:0.85;margin-bottom:16px;">For enterprises</div><div style="display:flex;flex-direction:column;gap:7px;font-size:12px;margin-bottom:16px;"><div>✓ Everything in Pro</div><div>✓ Unlimited API calls</div><div>✓ Custom missions</div></div><button style="width:100%;padding:9px;background:white;color:#312e81;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:800;cursor:pointer;" onclick="toast('Contacting sales…')">Contact Sales</button></div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div class="panel" id="panel-notifications">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div class="card-title" style="margin-bottom:0;">Notifications</div>
+          <button onclick="markAllRead()" style="font-size:12px;color:var(--primary);font-weight:600;background:none;border:none;cursor:pointer;">Mark all read</button>
+        </div>
+        <div id="notifList">
+          <div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">Loading notifications…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEAM -->
+    <div class="panel" id="panel-team">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px;"><button onclick="toast('Invite link copied!')" style="display:flex;align-items:center;gap:6px;background:var(--primary);border:none;border-radius:11px;padding:10px 16px;color:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;"><span class="mi" style="font-size:16px;">person_add</span> Invite Member</button></div>
+      <div class="card"><div class="card-title">Team Members</div>
+        <div class="member-row"><div class="avatar" id="teamAv">A</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;" id="teamOwnerName">User</div><div style="font-size:11px;color:var(--text-muted);" id="teamOwnerEmail">user@example.com</div></div><span class="badge badge-p">Owner</span></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="panel-settings">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Profile</div>
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+            <div class="avatar avatar-lg" id="settingsAvatar">A</div>
+            <button onclick="toast('Photo updated!')" style="background:var(--surface-strong);border:1px solid var(--border);border-radius:10px;padding:7px 13px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;color:var(--text);">Change Photo</button>
+          </div>
+          <div class="field"><label>Full Name</label><input id="settingsName" value="" oninput="updateUserName(this.value)"/></div>
+          <div class="field"><label>Email</label><input id="settingsEmail" value="" type="email"/></div>
+          <button onclick="saveProfile()" style="background:var(--primary);border:none;border-radius:10px;padding:9px 18px;color:white;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Save Changes</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Preferences</div>
+          <div style="display:flex;flex-direction:column;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-dark);"><div><div style="font-size:13px;font-weight:600;">Email Notifications</div></div><label class="tog"><input type="checkbox" checked/><span class="tog-track"></span></label></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;"><div><div style="font-size:13px;font-weight:600;">AI Suggestions</div></div><label class="tog"><input type="checkbox" checked/><span class="tog-track"></span></label></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast"><span class="mi" style="font-size:18px;" id="toastIcon">check_circle</span><span id="toastMsg"></span></div>
+
+<script>
+var currentUser = { name:'', email:'', initials:'U' };
+var toastTimer;
+var lbFilter = 'weekly';
+
+function showLogin() {
+  document.getElementById('appShell').classList.remove('visible');
+  var lp = document.getElementById('loginPage');
+  lp.style.display = 'flex'; lp.style.opacity = ''; lp.style.transform = '';
+}
+
+function switchAuth(mode, el) {
+  document.querySelectorAll('.auth-tab').forEach(function(t){ t.classList.remove('active'); });
+  el.classList.add('active');
+  document.getElementById('loginForm').style.display = mode==='login'?'block':'none';
+  document.getElementById('signupForm').style.display = mode==='signup'?'block':'none';
+  document.getElementById('authError').style.display = 'none';
+  document.getElementById('authSwitch').innerHTML = mode==='login'
+    ? "Don't have an account? <span onclick=\"switchAuth('signup', document.querySelectorAll('.auth-tab')[1])\">Sign up free</span>"
+    : "Already have an account? <span onclick=\"switchAuth('login', document.querySelectorAll('.auth-tab')[0])\">Sign in</span>";
+}
+
+function showAuthError(msg) {
+  var el = document.getElementById('authError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function setLoginLoading(btnId, loading) {
+  var btn = document.getElementById(btnId);
+  if(!btn) return;
+  if(loading) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>';
+    btn.style.display='flex';btn.style.alignItems='center';btn.style.justifyContent='center';
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = btnId==='loginBtn' ? 'Sign In' : 'Create Account';
+  }
+}
+
+function doLogin() {
+  var email = document.getElementById('loginEmail').value.trim();
+  var pass = document.getElementById('loginPass').value;
+  if(!email || !pass) { showAuthError('Please fill all fields'); return; }
+  document.getElementById('authError').style.display='none';
+  setLoginLoading('loginBtn', true);
+  auth.signInWithEmailAndPassword(email, pass).catch(function(e) {
+    setLoginLoading('loginBtn', false);
+    var msgs = {
+      'auth/user-not-found':'No account found.',
+      'auth/wrong-password':'Incorrect password.',
+      'auth/invalid-email':'Invalid email.',
+      'auth/too-many-requests':'Too many attempts. Try later.',
+      'auth/invalid-credential':'Invalid email or password.'
+    };
+    showAuthError(msgs[e.code] || e.message);
+  });
+}
+
+function doSignup() {
+  var name = document.getElementById('signupName').value.trim();
+  var email = document.getElementById('signupEmail').value.trim();
+  var pass = document.getElementById('signupPass').value;
+  if(!name || !email || !pass) { showAuthError('Please fill all fields'); return; }
+  if(pass.length < 8) { showAuthError('Password must be 8+ characters'); return; }
+  document.getElementById('authError').style.display='none';
+  setLoginLoading('signupBtn', true);
+  auth.createUserWithEmailAndPassword(email, pass).then(function(cred) {
+    return cred.user.updateProfile({ displayName: name }).then(function() {
+      saveUserToDB(cred.user.uid, name, email);
+    });
+  }).catch(function(e) {
+    setLoginLoading('signupBtn', false);
+    var msgs = {
+      'auth/email-already-in-use':'Email already registered.',
+      'auth/weak-password':'Password too weak.',
+      'auth/invalid-email':'Invalid email.'
+    };
+    showAuthError(msgs[e.code] || e.message);
+  });
+}
+
+// GOOGLE LOGIN FIX - Compat SDK use karo, popup try karo phir redirect fallback
+function doGoogleLogin() {
+  document.getElementById('authError').style.display='none';
+  var btn = document.getElementById('googleBtn');
+  var btnText = document.getElementById('googleBtnText');
+  btn.disabled = true;
+  btnText.textContent = 'Signing in with Google…';
+
+  var provider = new firebase.auth.GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+
+  // Pehle popup try karo
+  auth.signInWithPopup(provider).then(function(result) {
+    if(result && result.user) {
+      saveUserToDB(result.user.uid, result.user.displayName || result.user.email.split('@')[0], result.user.email);
+    }
+  }).catch(function(e) {
+    // Popup block hua to redirect use karo (mobile/strict browsers)
+    if(e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
+      if(e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+        // Popup blocked - redirect use karo
+        auth.signInWithRedirect(provider).catch(function(err) {
+          btn.disabled = false;
+          btnText.textContent = 'Continue with Google';
+          showAuthError(err.message);
+        });
+        return;
+      }
+    }
+    btn.disabled = false;
+    btnText.textContent = 'Continue with Google';
+    if(e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      showAuthError(e.message);
+    }
+  });
+}
+
+function doForgotPassword() {
+  var email = document.getElementById('loginEmail').value.trim();
+  if(!email) { showAuthError('Please enter your email first'); return; }
+  auth.sendPasswordResetEmail(email).then(function() {
+    showAuthError(''); 
+    toast('Password reset email sent! Check inbox.');
+  }).catch(function(e) {
+    showAuthError(e.message);
+  });
+}
+
+function saveUserToDB(uid, name, email) {
+  db.ref('horizon/users/' + uid).set({ name: name||'User', email: email, joinedAt: new Date().toISOString(), plan:'free', xp: 2450, level: 12 });
+}
+
+function enterApp() {
+  var name = currentUser.name;
+  document.getElementById('sidebarName').textContent = name;
+  document.getElementById('sidebarAvatar').textContent = currentUser.initials;
+  document.getElementById('topAvatar').textContent = currentUser.initials;
+  document.getElementById('settingsAvatar').textContent = currentUser.initials;
+  document.getElementById('settingsName').value = name;
+  document.getElementById('settingsEmail').value = currentUser.email;
+  document.getElementById('pageSub').textContent = 'Welcome back, ' + name.split(' ')[0] + ' 👋';
+  document.getElementById('teamOwnerName').textContent = name;
+  document.getElementById('teamOwnerEmail').textContent = currentUser.email;
+  document.getElementById('teamAv').textContent = currentUser.initials;
+  document.getElementById('lbMyAvatar').textContent = currentUser.initials;
+
+  var lp = document.getElementById('loginPage');
+  lp.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+  lp.style.opacity = '0'; lp.style.transform = 'scale(1.04)';
+  setTimeout(function() {
+    lp.style.display = 'none';
+    var app = document.getElementById('appShell');
+    app.classList.add('visible');
+    toast('Welcome, ' + name.split(' ')[0] + '! 🎉');
+  }, 450);
+}
+
+function doLogout() {
+  var app = document.getElementById('appShell');
+  app.style.opacity = '0';
+  auth.signOut().then(function() {
+    setTimeout(function() {
+      app.classList.remove('visible'); app.style.opacity = '';
+      var lp = document.getElementById('loginPage');
+      lp.style.display = 'flex'; lp.style.opacity = ''; lp.style.transform = '';
+      document.getElementById('loginEmail').value = '';
+      document.getElementById('loginPass').value = '';
+      document.getElementById('authError').style.display = 'none';
+      closeSidebar();
+    }, 350);
+  });
+}
+
+var pageMeta = {
+  dashboard:['Dashboard','Welcome back 👋'],
+  projects:['Projects','Manage your builds'],
+  analytics:['Analytics','Insights & performance'],
+  aibuilder:['AI Builder','Describe it, build it instantly'],
+  leaderboard:['Leaderboard','Global Rankings 🏆'],
+  missions:['Missions','Complete challenges, earn XP'],
+  billing:['Billing','Manage your plan'],
+  notifications:['Notifications','Your updates'],
+  team:['Team','Collaborate with your crew'],
+  settings:['Settings','Account preferences'],
+};
+
+function nav(name, el) {
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById('panel-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+  if(el) el.classList.add('active');
+  var meta = pageMeta[name] || [name, ''];
+  document.getElementById('pageTitle').textContent = meta[0];
+  document.getElementById('pageSub').textContent = meta[1];
+  if(window.innerWidth <= 768) closeSidebar();
+  if(name === 'leaderboard') loadLeaderboard();
+}
+
+function openSidebar() { document.getElementById('sidebar').classList.add('open'); document.getElementById('overlay').style.display='block'; }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').style.display='none'; }
+
+function toast(msg, isError) {
+  var el = document.getElementById('toast');
+  var icon = document.getElementById('toastIcon');
+  document.getElementById('toastMsg').textContent = msg;
+  icon.textContent = isError ? 'error' : 'check_circle';
+  icon.style.color = isError ? '#f43f5e' : '#27C93F';
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+}
+
+function runAIBuild() {
+  var prompt = document.getElementById('aiPrompt').value.trim();
+  if(!prompt) { toast('Please describe your app first!', true); return; }
+  var btn = document.getElementById('buildBtn');
+  btn.innerHTML = '<div class="spinner"></div> Building…';
+  btn.disabled = true;
+  setTimeout(function() {
+    btn.innerHTML = '<span class="mi" style="font-size:16px;">send</span> Build Now';
+    btn.disabled = false;
+    document.getElementById('aiBuildText').textContent = '✅ Generated full-stack app for: "'+prompt+'"\n\n📁 Files: index.html, app.js, styles.css, firebase.json\n🔧 Stack: React + Firebase + Tailwind\n🚀 Ready to deploy to Horizon Cloud.';
+    document.getElementById('aiBuildResult').style.display = 'block';
+    toast('App built successfully! 🚀');
+  }, 1600);
+}
+
+function updateUserName(val) {
+  if(val.trim()) {
+    var i = val.trim().charAt(0).toUpperCase();
+    document.getElementById('sidebarName').textContent = val;
+    ['sidebarAvatar','topAvatar','settingsAvatar'].forEach(function(id){ document.getElementById(id).textContent = i; });
+  }
+}
+
+function saveProfile() {
+  var name = document.getElementById('settingsName').value;
+  var email = document.getElementById('settingsEmail').value;
+  currentUser.name = name; currentUser.email = email;
+  toast('Profile saved!');
+  var user = auth.currentUser;
+  if(user) saveUserToDB(user.uid, name, email);
+}
+
+function loadLiveUserCount() {
+  db.ref('horizon/users').on('value', function(snap) {
+    var count = snap.exists() ? Object.keys(snap.val()).length : 0;
+    var el = document.getElementById('statUsers');
+    if(el) el.textContent = count;
+  });
+}
+
+// === LEADERBOARD ===
+var staticLeaderboard = [
+  { name:'Agent Sam', xp:14200, accuracy:94, squad:'Alpha Coders', initials:'S' },
+  { name:'Agent Leo', xp:12450, accuracy:92, squad:'Mystery Seekers', initials:'L' },
+  { name:'Agent Maya', xp:11800, accuracy:89, squad:'Code Breakers', initials:'M' },
+  { name:'Detective Daisy', xp:10950, accuracy:88, squad:'Flower Power', initials:'D' },
+  { name:'Turbo Tim', xp:10100, accuracy:85, squad:'Speedsters', initials:'T' },
+  { name:'Clever Chloe', xp:9850, accuracy:91, squad:'Solo Operative', initials:'C' },
+  { name:'Byte Baron', xp:9200, accuracy:87, squad:'Data Squad', initials:'B' },
+];
+
+function loadLeaderboard() {
+  renderLeaderboard(staticLeaderboard);
+  // Firebase se bhi try karo
+  db.ref('horizon/users').get().then(function(snap) {
+    if(snap.exists()) {
+      var users = snap.val();
+      var list = Object.entries(users).map(function(e) {
+        return { name: e[1].name||'Unknown', xp: e[1].xp||0, uid: e[0], initials: (e[1].name||'U').charAt(0).toUpperCase() };
+      }).filter(function(u){ return u.xp > 0; });
+      if(list.length > 0) {
+        list.sort(function(a,b){ return b.xp - a.xp; });
+        renderLeaderboard(list);
+        // My rank
+        var myUid = auth.currentUser ? auth.currentUser.uid : '';
+        var myIdx = list.findIndex(function(u){ return u.uid === myUid; });
+        if(myIdx >= 0) {
+          document.getElementById('myRank').textContent = (myIdx+1);
+          document.getElementById('lbMyXP').textContent = list[myIdx].xp.toLocaleString();
+        }
+      }
+    }
+  }).catch(function(){});
+}
+
+function renderLeaderboard(list) {
+  var colors = ['rgba(255,94,58,0.15)','rgba(56,189,248,0.15)','rgba(168,85,247,0.15)'];
+  var el = document.getElementById('leaderboardList');
+  el.innerHTML = list.slice(0,7).map(function(u, i) {
+    var rank = i+1;
+    var emoji = rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'';
+    return '<div class="lb-row"><div class="lb-row-rank">'+emoji+(rank>3?rank:'')+'</div><div class="lb-row-av" style="background:'+['linear-gradient(135deg,#FF5E3A,#fbbf24)','linear-gradient(135deg,#94a3b8,#cbd5e1)','linear-gradient(135deg,#d97706,#f59e0b)','linear-gradient(135deg,#38BDF8,#818cf8)','linear-gradient(135deg,#a855f7,#ec4899)','linear-gradient(135deg,#27C93F,#4ade80)','linear-gradient(135deg,#f43f5e,#fb923c)'][i%7]+';">'+u.initials+'</div><div class="lb-row-info"><div class="lb-row-name">'+u.name+'</div><div class="lb-row-xp">'+(u.squad||'')+(u.accuracy?' · '+u.accuracy+'% accuracy':'')+'</div></div><div style="font-family:Syne,sans-serif;font-size:13px;font-weight:800;color:var(--primary);">'+(u.xp||0).toLocaleString()+' XP</div></div>';
+  }).join('');
+}
+
+function setLbFilter(filter, btn) {
+  lbFilter = filter;
+  document.querySelectorAll('.lb-filter-btn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  loadLeaderboard();
+  toast('Showing '+filter+' rankings');
+}
+
+// === NOTIFICATIONS ===
+function loadNotifications() {
+  db.ref('horizon/notifications').limitToLast(10).get().then(function(snap) {
+    var el = document.getElementById('notifList');
+    if(!snap.exists()) {
+      el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">No notifications yet.</div>';
+      return;
+    }
+    var notifs = [];
+    snap.forEach(function(child) { notifs.unshift({...child.val(), key:child.key}); });
+    var colors = {info:'#38BDF8',warning:'#fbbf24',success:'#27C93F',error:'#f43f5e'};
+    el.innerHTML = notifs.map(function(n) {
+      return '<div class="notif-item"><div class="notif-dot-color" style="background:'+(colors[n.type]||colors.info)+';"></div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">'+n.title+'</div><div style="font-size:11px;color:var(--text-muted);margin-top:2px;">'+n.msg+'</div><div style="font-size:10px;color:var(--text-light);margin-top:3px;">'+new Date(n.sentAt).toLocaleString()+'</div></div></div>';
+    }).join('');
+    document.getElementById('notifDot').style.display = 'block';
+  }).catch(function() {
+    document.getElementById('notifList').innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">No notifications yet.</div>';
+  });
+}
+
+function markAllRead() {
+  document.getElementById('notifDot').style.display = 'none';
+  toast('All notifications marked as read');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.bar').forEach(function(b, i) {
+    var h = b.style.height; b.style.height='0%';
+    setTimeout(function(){ b.style.transition='height 0.8s cubic-bezier(0.22,1,0.36,1)'; b.style.height=h; }, 400+i*60);
+  });
+});
+</script>
+</body>
+</html>
